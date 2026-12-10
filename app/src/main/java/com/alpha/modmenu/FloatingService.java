@@ -2,183 +2,199 @@
 package com.alpha.modmenu;
 
 import android.app.Service;
-import android.os.IBinder;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.view.*;
-import android.widget.*;
-import android.content.Context;
+import android.os.Build;
+import android.os.IBinder;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Switch;
+import android.widget.Toast;
 
 public class FloatingService extends Service {
 
-    private WindowManager wm;
-    private LinearLayout menu;
+    private WindowManager windowManager;
+    private WindowManager.LayoutParams params;
+    private LinearLayout menuLayout;
     private TextView bubble;
-    private WindowManager.LayoutParams menuParams;
-    private WindowManager.LayoutParams bubbleParams;
 
-    private final int CYAN = Color.rgb(0, 220, 255);
-    private final int DARK = Color.rgb(18, 20, 30);
-
-    private boolean menuAdded = false;
-    private boolean bubbleAdded = false;
+    private final int cyan = Color.rgb(0, 220, 255);
+    private final int white = Color.WHITE;
+    private final int dark = Color.rgb(15, 22, 32);
 
     @Override
     public void onCreate() {
         super.onCreate();
 
-        wm = (WindowManager)
-            getSystemService(WINDOW_SERVICE);
+        windowManager = (WindowManager)
+                getSystemService(WINDOW_SERVICE);
 
-        createBubble();
-        createMenu();
+        showMenu();
     }
 
-    private GradientDrawable bg(int color) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(25);
-        d.setStroke(2, CYAN);
-        return d;
+    private GradientDrawable background(int color, int radius) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(radius);
+        bg.setStroke(2, cyan);
+        return bg;
     }
 
-    private WindowManager.LayoutParams params(
-        int width, int height, int x, int y) {
+    private TextView makeText(String text, int size) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextColor(white);
+        view.setTextSize(size);
+        view.setTypeface(null, Typeface.BOLD);
+        view.setPadding(16, 12, 16, 12);
+        return view;
+    }
 
-        WindowManager.LayoutParams p =
+    private int getOverlayType() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        }
+        return WindowManager.LayoutParams.TYPE_PHONE;
+    }
+
+    private void showMenu() {
+        menuLayout = new LinearLayout(this);
+        menuLayout.setOrientation(LinearLayout.VERTICAL);
+        menuLayout.setPadding(12, 12, 12, 12);
+        menuLayout.setBackground(background(dark, 20));
+
+        // Creator text
+        TextView creator = makeText("made by OMRs", 13);
+        creator.setTextColor(cyan);
+        creator.setGravity(Gravity.CENTER);
+        menuLayout.addView(creator);
+
+        // Menu title
+        TextView title = makeText("ALPHA MENU", 20);
+        title.setTextColor(cyan);
+        title.setGravity(Gravity.CENTER);
+        menuLayout.addView(title);
+
+        addDrag(title);
+
+        String[] features = {
+            "Ice Wall Inverted",
+            "Headshot Rate",
+            "ESP",
+            "ESP Box",
+            "Speed"
+        };
+
+        for (String feature : features) {
+            Switch toggle = new Switch(this);
+            toggle.setText(feature);
+            toggle.setTextColor(white);
+            toggle.setPadding(12, 12, 12, 12);
+
+            toggle.setOnCheckedChangeListener((button, enabled) -> {
+                Toast.makeText(
+                    this,
+                    feature + (enabled ? " ON" : " OFF"),
+                    Toast.LENGTH_SHORT
+                ).show();
+            });
+
+            menuLayout.addView(toggle);
+        }
+
+        TextView hide = makeText("HIDE MENU", 14);
+        hide.setGravity(Gravity.CENTER);
+        hide.setTextColor(cyan);
+        hide.setOnClickListener(v -> hideMenu());
+        menuLayout.addView(hide);
+
+        TextView close = makeText("CLOSE", 14);
+        close.setGravity(Gravity.CENTER);
+        close.setOnClickListener(v -> stopSelf());
+        menuLayout.addView(close);
+
+        params = new WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            getOverlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        );
+
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.x = 30;
+        params.y = 150;
+
+        windowManager.addView(menuLayout, params);
+    }
+
+    private void addDrag(View view) {
+        view.setOnTouchListener(new View.OnTouchListener() {
+            int startX, startY;
+            float touchX, touchY;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startX = params.x;
+                        startY = params.y;
+                        touchX = event.getRawX();
+                        touchY = event.getRawY();
+                        return true;
+
+                    case MotionEvent.ACTION_MOVE:
+                        params.x = startX +
+                            (int)(event.getRawX() - touchX);
+                        params.y = startY +
+                            (int)(event.getRawY() - touchY);
+
+                        windowManager.updateViewLayout(
+                            menuLayout, params
+                        );
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    private void hideMenu() {
+        if (menuLayout != null) {
+            windowManager.removeView(menuLayout);
+            menuLayout = null;
+        }
+
+        bubble = makeText("A", 20);
+        bubble.setGravity(Gravity.CENTER);
+        bubble.setTextColor(cyan);
+        bubble.setBackground(background(dark, 50));
+
+        WindowManager.LayoutParams bubbleParams =
             new WindowManager.LayoutParams(
-                width,
-                height,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                120, 120,
+                getOverlayType(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
             );
 
-        p.gravity = Gravity.TOP | Gravity.LEFT;
-        p.x = x;
-        p.y = y;
-        return p;
-    }
+        bubbleParams.gravity = Gravity.TOP | Gravity.LEFT;
+        bubbleParams.x = 20;
+        bubbleParams.y = 200;
 
-    private TextView label(String value, int size) {
-        TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextSize(size);
-        t.setTextColor(CYAN);
-        t.setGravity(Gravity.CENTER);
-        t.setTypeface(null, Typeface.BOLD);
-        return t;
-    }
+        windowManager.addView(bubble, bubbleParams);
 
-    private void createBubble() {
-        bubble = label("A", 22);
-        bubble.setBackground(bg(DARK));
-
-        bubbleParams = params(65, 65, 30, 200);
-
-        bubble.setOnClickListener(v -> showMenu());
-
-        enableDrag(bubble, bubbleParams);
-
-        wm.addView(bubble, bubbleParams);
-        bubbleAdded = true;
-    }
-
-    private void createMenu() {
-        menu = new LinearLayout(this);
-        menu.setOrientation(LinearLayout.VERTICAL);
-        menu.setPadding(18, 15, 18, 15);
-        menu.setBackground(bg(DARK));
-
-        menu.addView(label("🤖 ALPHA", 23));
-        menu.addView(label("CYAN EDITION 1.1", 11));
-
-        addDemoSwitch("FEATURE 01");
-        addDemoSwitch("FEATURE 02");
-        addDemoSwitch("AIMBOT (DEMO)");
-
-        Button hide = new Button(this);
-        hide.setText("HIDE MENU");
-        hide.setOnClickListener(v -> hideMenu());
-        menu.addView(hide);
-
-        Button exit = new Button(this);
-        exit.setText("EXIT");
-        exit.setOnClickListener(v -> stopSelf());
-        menu.addView(exit);
-
-        menuParams = params(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            30, 150
-        );
-
-        enableDrag(menu.getChildAt(0), menuParams);
-    }
-
-    private void addDemoSwitch(String name) {
-        Switch sw = new Switch(this);
-        sw.setText(name);
-        sw.setTextColor(Color.WHITE);
-        sw.setPadding(8, 12, 8, 12);
-
-        sw.setOnCheckedChangeListener((b, checked) -> {
-            Toast.makeText(
-                this,
-                name + (checked ? " ON" : " OFF"),
-                Toast.LENGTH_SHORT
-            ).show();
-        });
-
-        menu.addView(sw);
-    }
-
-    private void showMenu() {
-        if (!menuAdded) {
-            wm.addView(menu, menuParams);
-            menuAdded = true;
-        }
-    }
-
-    private void hideMenu() {
-        if (menuAdded) {
-            wm.removeView(menu);
-            menuAdded = false;
-        }
-    }
-
-    private void enableDrag(
-        View view,
-        WindowManager.LayoutParams p) {
-
-        final int[] start = new int[2];
-        final float[] touch = new float[2];
-
-        view.setOnTouchListener((v, event) -> {
-            switch (event.getAction()) {
-                case MotionEvent.ACTION_DOWN:
-                    start[0] = p.x;
-                    start[1] = p.y;
-                    touch[0] = event.getRawX();
-                    touch[1] = event.getRawY();
-                    return false;
-
-                case MotionEvent.ACTION_MOVE:
-                    p.x = start[0] +
-                        (int)(event.getRawX() - touch[0]);
-                    p.y = start[1] +
-                        (int)(event.getRawY() - touch[1]);
-
-                    try {
-                        wm.updateViewLayout(v, p);
-                    } catch (Exception e) {
-                        return false;
-                    }
-                    return true;
-            }
-            return false;
+        bubble.setOnClickListener(v -> {
+            windowManager.removeView(bubble);
+            bubble = null;
+            showMenu();
         });
     }
 
@@ -186,20 +202,19 @@ public class FloatingService extends Service {
     public void onDestroy() {
         super.onDestroy();
 
-        if (menuAdded) {
-            wm.removeView(menu);
-            menuAdded = false;
+        if (menuLayout != null) {
+            windowManager.removeView(menuLayout);
+            menuLayout = null;
         }
 
-        if (bubbleAdded) {
-            wm.removeView(bubble);
-            bubbleAdded = false;
+        if (bubble != null) {
+            windowManager.removeView(bubble);
+            bubble = null;
         }
     }
 
     @Override
-    public IBinder onBind(
-        android.content.Intent intent) {
+    public IBinder onBind(Intent intent) {
         return null;
     }
 }
