@@ -7,7 +7,7 @@ import android.content.Intent;
 import android.provider.Settings;
 import android.net.Uri;
 import android.widget.*;
-import android.view.*;
+import android.view.Gravity;
 
 public class MainActivity extends Activity {
 
@@ -15,8 +15,16 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
 
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(1);
+        layout.setGravity(Gravity.CENTER);
+        layout.setPadding(25, 25, 25, 25);
+
         Button start = new Button(this);
         start.setText("START ALPHA MENU");
+
+        layout.addView(start);
+        setContentView(layout);
 
         start.setOnClickListener(v -> {
             if (!Settings.canDrawOverlays(this)) {
@@ -29,18 +37,8 @@ public class MainActivity extends Activity {
                 startService(new Intent(
                     this, FloatingService.class
                 ));
+                finish();
             }
         });
-
-        setContentView(start);
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-
-        if (Settings.canDrawOverlays(this)) {
-            // Permission available
-        }
     }
 }

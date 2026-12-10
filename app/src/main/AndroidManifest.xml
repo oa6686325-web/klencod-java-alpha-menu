@@ -6,8 +6,8 @@
         android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
 
     <application
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:label="Alpha Menu">
+        android:label="Alpha Menu"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
             android:name=".MainActivity"
@@ -23,5 +23,6 @@
         <service
             android:name=".FloatingService"
             android:exported="false"/>
+
     </application>
 </manifest>
